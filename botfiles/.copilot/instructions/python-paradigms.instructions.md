@@ -1,1 +1,1 @@
-../../.gemini/antigravity-cli/skills/python-paradigms/SKILL.md
+../../.gemini/config/rules/python-paradigms.md

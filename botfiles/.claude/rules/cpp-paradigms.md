@@ -1,1 +1,1 @@
-../../.gemini/antigravity-cli/skills/cpp-paradigms/SKILL.md
+../../.gemini/config/rules/cpp-paradigms.md

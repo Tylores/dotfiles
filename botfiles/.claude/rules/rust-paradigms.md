@@ -1,1 +1,1 @@
-../../.gemini/antigravity-cli/skills/rust-paradigms/SKILL.md
+../../.gemini/config/rules/rust-paradigms.md

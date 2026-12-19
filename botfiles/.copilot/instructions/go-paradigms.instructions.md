@@ -1,1 +1,1 @@
-../../.gemini/antigravity-cli/skills/go-paradigms/SKILL.md
+../../.gemini/config/rules/go-paradigms.md
