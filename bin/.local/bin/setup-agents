@@ -10,12 +10,21 @@ info() { echo -e "${BOLD}${GREEN}==>${RESET} ${BOLD}$*${RESET}"; }
 info "Setting up Agent CLIs (Antigravity, Claude, and Copilot)..."
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 
-# 1. Antigravity CLI (agy)
+# 1. Antigravity CLI (agy) & official Google Cloud plugin
 if ! command -v agy >/dev/null 2>&1; then
     info "Installing Antigravity CLI..."
     curl -fsSL https://antigravity.google/cli/install.sh | bash || true
 else
     echo "  - Antigravity CLI (agy) is already installed ($(agy --version))"
+fi
+
+if command -v agy >/dev/null 2>&1; then
+    if ! agy plugin list 2>/dev/null | grep -q "google-cloud-developer"; then
+        info "Installing official Google Cloud Developer plugin for Antigravity..."
+        agy plugin install google-cloud-developer || true
+    else
+        echo "  - Antigravity google-cloud-developer plugin is already installed"
+    fi
 fi
 
 # 2. Claude Code CLI (claude)

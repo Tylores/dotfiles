@@ -23,7 +23,7 @@ git clone git@github.com:Tylores/dotfiles.git ~/dotfiles
 cd ~/dotfiles && ./bootstrap
 ```
 
-Bootstrap also refreshes Copilot/Claude skill mappings from `botfiles/.gemini/antigravity-cli/skills/*/SKILL.md` so agent instruction links stay aligned with the current skill set.
+Bootstrap also refreshes Copilot/Claude rule and skill mappings from `botfiles/.gemini/config/rules/*.md` and `botfiles/.gemini/config/skills/*/` so agent instruction links stay aligned with the current set.
 
 ## Safety & Conflict Handling
 

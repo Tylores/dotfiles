@@ -10,62 +10,93 @@ info() { echo -e "${BOLD}${GREEN}==>${RESET} ${BOLD}$*${RESET}"; }
 warn() { echo -e "${BOLD}${YELLOW}==> WARNING:${RESET} ${BOLD}$*${RESET}"; }
 
 DOTFILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
-SKILLS_DIR="$DOTFILES_DIR/botfiles/.gemini/antigravity-cli/skills"
+RULES_DIR="$DOTFILES_DIR/botfiles/.gemini/config/rules"
+SKILLS_DIR="$DOTFILES_DIR/botfiles/.gemini/config/skills"
 COPILOT_DIR="$DOTFILES_DIR/botfiles/.copilot/instructions"
-CLAUDE_DIR="$DOTFILES_DIR/botfiles/.claude/rules"
+CLAUDE_RULES_DIR="$DOTFILES_DIR/botfiles/.claude/rules"
+CLAUDE_SKILLS_DIR="$DOTFILES_DIR/botfiles/.claude/skills"
 
-if [ ! -d "$SKILLS_DIR" ]; then
-    echo "Error: skills directory not found: $SKILLS_DIR" >&2
+if [ ! -d "$RULES_DIR" ] && [ ! -d "$SKILLS_DIR" ]; then
+    echo "Error: neither rules nor skills directory found under $DOTFILES_DIR/botfiles/.gemini/config" >&2
     exit 1
 fi
 
-mkdir -p "$COPILOT_DIR" "$CLAUDE_DIR"
+mkdir -p "$COPILOT_DIR" "$CLAUDE_RULES_DIR" "$CLAUDE_SKILLS_DIR"
 
+# Clear existing managed symlinks
 for link in "$COPILOT_DIR"/*.instructions.md; do
     [ -L "$link" ] || continue
     rm -f "$link"
 done
 
-for link in "$CLAUDE_DIR"/*.md; do
+for link in "$CLAUDE_RULES_DIR"/*.md; do
     [ -L "$link" ] || continue
     rm -f "$link"
 done
 
-mapped_count=0
-for skill_dir in "$SKILLS_DIR"/*; do
-    [ -d "$skill_dir" ] || continue
-    [ -f "$skill_dir/SKILL.md" ] || continue
-
-    skill_name="$(basename "$skill_dir")"
-    rel_target="../../.gemini/antigravity-cli/skills/$skill_name/SKILL.md"
-
-    copilot_link="$COPILOT_DIR/$skill_name.instructions.md"
-    claude_link="$CLAUDE_DIR/$skill_name.md"
-
-    if [ -e "$copilot_link" ] && [ ! -L "$copilot_link" ]; then
-        echo "Error: refusing to overwrite non-symlink file: $copilot_link" >&2
-        exit 1
-    fi
-    if [ -e "$claude_link" ] && [ ! -L "$claude_link" ]; then
-        echo "Error: refusing to overwrite non-symlink file: $claude_link" >&2
-        exit 1
-    fi
-
-    ln -sfn "$rel_target" "$copilot_link"
-    ln -sfn "$rel_target" "$claude_link"
-    mapped_count=$((mapped_count + 1))
+for link in "$CLAUDE_SKILLS_DIR"/*; do
+    [ -L "$link" ] || continue
+    rm -f "$link"
 done
 
-if [ "$mapped_count" -eq 0 ]; then
-    warn "No skills with SKILL.md were found in $SKILLS_DIR"
-else
-    info "Mapped $mapped_count skills to Copilot and Claude instruction trees."
+# 1. Map concise global rules -> Claude rules & Copilot instructions
+rules_count=0
+if [ -d "$RULES_DIR" ]; then
+    for rule_file in "$RULES_DIR"/*.md; do
+        [ -f "$rule_file" ] || continue
+
+        rule_name="$(basename "$rule_file" .md)"
+        rel_target="../../.gemini/config/rules/$rule_name.md"
+
+        copilot_link="$COPILOT_DIR/$rule_name.instructions.md"
+        claude_link="$CLAUDE_RULES_DIR/$rule_name.md"
+
+        if [ -e "$copilot_link" ] && [ ! -L "$copilot_link" ]; then
+            echo "Error: refusing to overwrite non-symlink file: $copilot_link" >&2
+            exit 1
+        fi
+        if [ -e "$claude_link" ] && [ ! -L "$claude_link" ]; then
+            echo "Error: refusing to overwrite non-symlink file: $claude_link" >&2
+            exit 1
+        fi
+
+        ln -sfn "$rel_target" "$copilot_link"
+        ln -sfn "$rel_target" "$claude_link"
+        rules_count=$((rules_count + 1))
+    done
 fi
 
-if command -v stow >/dev/null 2>&1; then
+# 2. Map full skill bundles (preserving references/) -> Claude skills
+skills_count=0
+if [ -d "$SKILLS_DIR" ]; then
+    for skill_dir in "$SKILLS_DIR"/*; do
+        [ -d "$skill_dir" ] || continue
+        [ -f "$skill_dir/SKILL.md" ] || continue
+
+        skill_name="$(basename "$skill_dir")"
+        rel_target="../../.gemini/config/skills/$skill_name"
+        claude_skill_link="$CLAUDE_SKILLS_DIR/$skill_name"
+
+        if [ -e "$claude_skill_link" ] && [ ! -L "$claude_skill_link" ]; then
+            echo "Error: refusing to overwrite non-symlink path: $claude_skill_link" >&2
+            exit 1
+        fi
+
+        ln -sfn "$rel_target" "$claude_skill_link"
+        skills_count=$((skills_count + 1))
+    done
+fi
+
+if [ "$rules_count" -eq 0 ] && [ "$skills_count" -eq 0 ]; then
+    warn "No rules or skills were found under $DOTFILES_DIR/botfiles/.gemini/config"
+else
+    info "Mapped $rules_count rules (Claude/Copilot) and $skills_count skill bundles (Claude)."
+fi
+
+if [ "${SYNC_SKIP_STOW:-0}" != "1" ] && command -v stow >/dev/null 2>&1; then
     if (cd "$DOTFILES_DIR" && stow --target="$HOME" --no-folding --restow botfiles >/dev/null 2>&1); then
-        info "Restowed botfiles package so home-level links match current skills."
+        info "Restowed botfiles package so home-level links match current rules and skills."
     else
-        warn "Could not restow botfiles package automatically; run: (cd \"$DOTFILES_DIR\" && stow --target=\"$HOME\" --no-folding --restow botfiles)"
+        warn "Could not restow botfiles package automatically; run: (cd "$DOTFILES_DIR" && stow --target="$HOME" --no-folding --restow botfiles)"
     fi
 fi
