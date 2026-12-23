@@ -99,4 +99,29 @@ if [ "${SYNC_SKIP_STOW:-0}" != "1" ] && command -v stow >/dev/null 2>&1; then
     else
         warn "Could not restow botfiles package automatically; run: (cd "$DOTFILES_DIR" && stow --target="$HOME" --no-folding --restow botfiles)"
     fi
+
+    # Prune dangling symlinks left behind when files/directories are removed from botfiles/
+    # (GNU Stow --restow does not traverse directories that no longer exist in the package.)
+    prune_dirs=(
+        "$HOME/.gemini/config"
+        "$HOME/.gemini/antigravity-cli/skills"
+        "$HOME/.claude/rules"
+        "$HOME/.claude/skills"
+        "$HOME/.copilot/instructions"
+    )
+    pruned_count=0
+    for dir in "${prune_dirs[@]}"; do
+        [ -d "$dir" ] || continue
+        while IFS= read -r -d '' link; do
+            target="$(readlink "$link" 2>/dev/null || true)"
+            if [[ "$target" == *"dotfiles/botfiles/"* ]] || [[ "$target" == *"$DOTFILES_DIR/botfiles/"* ]]; then
+                rm -f "$link"
+                pruned_count=$((pruned_count + 1))
+            fi
+        done < <(find "$dir" -type l ! -exec test -e {} \; -print0 2>/dev/null)
+        find "$dir" -type d -empty -delete 2>/dev/null || true
+    done
+    if [ "$pruned_count" -gt 0 ]; then
+        info "Pruned $pruned_count stale symlink(s) from previous botfiles layouts."
+    fi
 fi
